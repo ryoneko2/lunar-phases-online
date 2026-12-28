@@ -493,11 +493,17 @@ function drawHandArea() {
 // マウスとタッチで共通のゲーム内座標判定を使用する。
 let lastTouchTime = -Infinity;
 
-function mousePressed() {
-  // touchStartedで処理したタップに続く合成マウスイベントを無視する。
-  if (millis() - lastTouchTime < 500) return false;
+function mousePressed(event) {
+  // キャンバス外のHTML入力欄・ボタンのクリックはp5.js側で処理しない。
+  // falseを返すとブラウザ標準のフォーカスや入力を妨げる場合があるため、
+  // ここではキャンバス以外の操作に一切干渉しない。
+  const canvasElement = document.querySelector("canvas");
+  if (event && event.target && event.target !== canvasElement) return;
+
+  // タッチ直後に発生する合成マウスイベントによる二重操作を防ぐ。
+  if (millis() - lastTouchTime < 500) return;
   handleGamePointer(mouseX, mouseY);
-  return false;
+  // falseを返さず、ブラウザ標準の入力・フォーカス動作を維持する。
 }
 
 function handleGamePointer(pointerX, pointerY) {

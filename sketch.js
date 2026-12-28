@@ -685,8 +685,9 @@ function evaluateCombos(board, placedIdx) {
   let capturedNodes = new Set([placedIdx]);
   let matchedEdges = new Set();
 
-  let adj = Array.from({ length: board.nodes.length }, () => []);
-  let edgeMap = new Map();
+  const adj = Array.from({ length: board.nodes.length }, () => []);
+  const edgeMap = new Map();
+
   board.edges.forEach(([u, v], eIdx) => {
     adj[u].push(v);
     adj[v].push(u);
@@ -698,52 +699,82 @@ function evaluateCombos(board, placedIdx) {
 
   // ① 同じ月相ペア (+1点) & ② 満月ペア (+2点)
   adj[placedIdx].forEach(nb => {
-    let nbPhase = cells[nb].phase;
+    const nbPhase = cells[nb].phase;
     if (nbPhase === -1) return;
 
     if (nbPhase === placedPhase) {
       points += 1;
       labels.push("同じ月相ペア +1");
       capturedNodes.add(nb);
-      matchedEdges.add(getEdgeIdx(placedIdx, nb));
+      const edgeIdx = getEdgeIdx(placedIdx, nb);
+      if (edgeIdx !== undefined) matchedEdges.add(edgeIdx);
     } else if ((placedPhase + 4) % 8 === nbPhase) {
       points += 2;
       labels.push("満月ペア +2");
       capturedNodes.add(nb);
-      matchedEdges.add(getEdgeIdx(placedIdx, nb));
+      const edgeIdx = getEdgeIdx(placedIdx, nb);
+      if (edgeIdx !== undefined) matchedEdges.add(edgeIdx);
     }
   });
 
-  // ③ 満ち欠けサイクル（3枚以上連続する最長パス探索: 1枚につき+1点）
-  let bestCycle = [];
-  function dfs(curr, dir, visited, path) {
-    if (path.length >= 3 && path.includes(placedIdx)) {
-      if (path.length > bestCycle.length) bestCycle = [...path];
+  // ③ 満ち欠けサイクル
+  // 配置ノードを必ず含む一本の経路を、両端から伸ばして探索する。
+  // 以前の「全ノードを開始点にした探索」は同じ経路を何度も調べ、
+  // 盤面によって探索量が急増してp5.jsの無限ループ検出を招くことがあった。
+  // この探索は最大ノード数分しか深くならず、処理回数にも上限を設ける。
+  let bestCycle = [placedIdx];
+  let searchSteps = 0;
+  const MAX_SEARCH_STEPS = 20000;
+  const path = [placedIdx];
+  const visited = new Set([placedIdx]);
+
+  function searchCycle(leftIdx, rightIdx) {
+    if (searchSteps >= MAX_SEARCH_STEPS) return;
+    searchSteps++;
+
+    if (path.length > bestCycle.length) {
+      bestCycle = path.slice();
     }
-    let nextPhase = (cells[curr].phase + dir + 8) % 8;
-    for (let nxt of adj[curr]) {
-      if (!visited.has(nxt) && cells[nxt].phase === nextPhase) {
-        visited.add(nxt);
-        path.push(nxt);
-        dfs(nxt, dir, visited, path);
-        path.pop();
-        visited.delete(nxt);
-      }
+
+    // 左端は月相を1つ戻す方向へ伸ばす。
+    const leftPhase = (cells[leftIdx].phase + 7) % 8;
+    for (const nxt of adj[leftIdx]) {
+      if (searchSteps >= MAX_SEARCH_STEPS) break;
+      if (visited.has(nxt) || cells[nxt].phase !== leftPhase) continue;
+
+      visited.add(nxt);
+      path.unshift(nxt);
+      searchCycle(nxt, rightIdx);
+      path.shift();
+      visited.delete(nxt);
+    }
+
+    // 右端は月相を1つ進める方向へ伸ばす。
+    const rightPhase = (cells[rightIdx].phase + 1) % 8;
+    for (const nxt of adj[rightIdx]) {
+      if (searchSteps >= MAX_SEARCH_STEPS) break;
+      if (visited.has(nxt) || cells[nxt].phase !== rightPhase) continue;
+
+      visited.add(nxt);
+      path.push(nxt);
+      searchCycle(leftIdx, nxt);
+      path.pop();
+      visited.delete(nxt);
     }
   }
 
-  for (let start = 0; start < cells.length; start++) {
-    if (cells[start].phase !== -1) {
-      dfs(start, 1, new Set([start]), [start]);
-    }
-  }
+  searchCycle(placedIdx, placedIdx);
 
   if (bestCycle.length >= 3) {
     points += bestCycle.length;
     labels.push(`満ち欠けサイクル(${bestCycle.length}枚) +${bestCycle.length}`);
+
     for (let i = 0; i < bestCycle.length; i++) {
       capturedNodes.add(bestCycle[i]);
-      if (i > 0) matchedEdges.add(getEdgeIdx(bestCycle[i - 1], bestCycle[i]));
+      if (i > 0) {
+        const edgeIdx = getEdgeIdx(bestCycle[i - 1], bestCycle[i]);
+        if (edgeIdx !== undefined) matchedEdges.add(edgeIdx);
+      }
     }
   }
 

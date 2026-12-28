@@ -386,41 +386,6 @@ function drawHandArea() {
   noStroke(); fill(12, 19, 36, 220); rect(18, 548, width - 36, 178, 18);
   stroke(51, 65, 85, 130); noFill(); rect(18, 548, width - 36, 178, 18);
 
-  if (gameState === "PASS_TURN") {
-    // 相手の手札が見えないように覆うガード画面
-    fill(30, 41, 59);
-    stroke(currentPlayer === 1 ? color(56, 189, 248) : color(244, 114, 182));
-    strokeWeight(2);
-    rect(40, areaY, width - 80, 150, 14);
-
-    noStroke();
-    fill(248, 250, 252);
-    textSize(17);
-    textStyle(BOLD);
-    text(`次は プレイヤー${currentPlayer}（${currentPlayer === 1 ? "青" : "赤"}）の番です`, width / 2, areaY + 42);
-
-    textStyle(NORMAL);
-    textSize(13);
-    fill(148, 163, 184);
-    const isMyOnlineTurn = !onlineMode || currentPlayer === onlineMyPlayer;
-    text(onlineMode
-      ? (isMyOnlineTurn ? "あなたの番です。下のボタンで手札を表示してください" : "相手の手番です。操作をお待ちください")
-      : "相手が画面を見ていないことを確認して、下のボタンを押してください",
-      width / 2, areaY + 72);
-
-    if (isMyOnlineTurn) {
-      let btnW = 240, btnH = 40;
-      let btnX = width / 2 - btnW / 2, btnY = areaY + 95;
-      fill(currentPlayer === 1 ? color(2, 132, 199) : color(219, 39, 119));
-      rect(btnX, btnY, btnW, btnH, 10);
-      fill(255);
-      textSize(14);
-      textStyle(BOLD);
-      text(`プレイヤー${currentPlayer} の手札を表示する`, width / 2, btnY + btnH / 2);
-    }
-    return;
-  }
-
   if (gameState === "GAME_OVER") {
     fill(30, 41, 59);
     stroke(250, 204, 21);
@@ -441,7 +406,6 @@ function drawHandArea() {
     textStyle(NORMAL);
     text(`最終スコア — P1: ${scores[1]}点  vs  P2: ${scores[2]}点`, width / 2, areaY + 78);
 
-    // 盤面選択に戻るボタン
     fill(37, 99, 235);
     rect(width / 2 - 110, areaY + 100, 220, 36, 10);
     fill(255);
@@ -450,14 +414,98 @@ function drawHandArea() {
     return;
   }
 
-  // オンライン時、相手の手札は表示しない
-  if (onlineMode && currentPlayer !== onlineMyPlayer) {
-    fill(148, 163, 184); noStroke(); textSize(16);
-    text("相手が操作中です…", width / 2, areaY + 75);
+  // オンライン対戦では、手番に関係なく自分の手札だけを常時表示する。
+  if (onlineMode) {
+    const myHand = hands[onlineMyPlayer] || [];
+    noStroke();
+    fill(148, 163, 184);
+    textSize(13);
+    textStyle(NORMAL);
+    text(`あなたの手札（プレイヤー${onlineMyPlayer}）`, width / 2, areaY + 12);
+
+    if (gameState === "PASS_TURN") {
+      if (currentPlayer === onlineMyPlayer) {
+        fill(onlineMyPlayer === 1 ? color(2, 132, 199) : color(219, 39, 119));
+        noStroke();
+        rect(width / 2 - 120, areaY + 24, 240, 24, 8);
+        fill(255);
+        textSize(12);
+        textStyle(BOLD);
+        text("手番を開始する（手札は表示中）", width / 2, areaY + 36);
+      } else {
+        fill(148, 163, 184);
+        textSize(12);
+        text("相手の手番です。あなたの手札は表示されています。", width / 2, areaY + 40);
+      }
+    } else if (gameState === "COMBO_ANIM") {
+      fill(148, 163, 184);
+      textSize(12);
+      text("役を確認中…", width / 2, areaY + 40);
+    } else if (gameState === "PLAY") {
+      fill(148, 163, 184);
+      textSize(12);
+      text(currentPlayer === onlineMyPlayer ? "あなたの番です。カードを選んで盤面に配置" : "相手が操作中です。", width / 2, areaY + 40);
+    }
+
+    const cardW = 92, cardH = 108, gap = 24;
+    const startX = width / 2 - (cardW * 3 + gap * 2) / 2;
+    const cardY = areaY + 50;
+    for (let i = 0; i < 3; i++) {
+      const cx = startX + i * (cardW + gap);
+      const phase = myHand[i];
+      const isSel = selectedCardIdx === i && gameState === "PLAY" && currentPlayer === onlineMyPlayer;
+      const cy = cardY - (isSel ? 6 : 0);
+
+      fill(isSel ? color(39, 53, 79) : color(30, 41, 59));
+      stroke(isSel ? color(250, 204, 21) : color(71, 85, 105));
+      strokeWeight(isSel ? 2.5 : 1.5);
+      rect(cx, cy, cardW, cardH, 12);
+
+      if (Number.isInteger(phase)) {
+        drawMoonGraphic(cx + cardW / 2, cy + 43, 40, phase);
+        noStroke();
+        fill(226, 232, 240);
+        textSize(12);
+        text(PHASE_NAMES[phase], cx + cardW / 2, cy + 88);
+      } else {
+        noStroke();
+        fill(100, 116, 139);
+        textSize(12);
+        text("受信待ち", cx + cardW / 2, cy + 54);
+      }
+    }
     return;
   }
 
-  // 通常プレイ中：現在の手番プレイヤーの手札（3枚）を表示
+  // オフライン対戦では、従来どおり手番交代時に手札を隠す。
+  if (gameState === "PASS_TURN") {
+    fill(30, 41, 59);
+    stroke(currentPlayer === 1 ? color(56, 189, 248) : color(244, 114, 182));
+    strokeWeight(2);
+    rect(40, areaY, width - 80, 150, 14);
+
+    noStroke();
+    fill(248, 250, 252);
+    textSize(17);
+    textStyle(BOLD);
+    text(`次は プレイヤー${currentPlayer}（${currentPlayer === 1 ? "青" : "赤"}）の番です`, width / 2, areaY + 42);
+
+    textStyle(NORMAL);
+    textSize(13);
+    fill(148, 163, 184);
+    text("相手が画面を見ていないことを確認して、下のボタンを押してください", width / 2, areaY + 72);
+
+    let btnW = 240, btnH = 40;
+    let btnX = width / 2 - btnW / 2, btnY = areaY + 95;
+    fill(currentPlayer === 1 ? color(2, 132, 199) : color(219, 39, 119));
+    rect(btnX, btnY, btnW, btnH, 10);
+    fill(255);
+    textSize(14);
+    textStyle(BOLD);
+    text(`プレイヤー${currentPlayer} の手札を表示する`, width / 2, btnY + btnH / 2);
+    return;
+  }
+
   noStroke();
   fill(148, 163, 184);
   textSize(13);
@@ -486,24 +534,17 @@ function drawHandArea() {
     text(PHASE_NAMES[hand[i]], cx + cardW / 2, cy + 90);
   }
 }
-
 // ==========================================
 // 3. マウスクリック処理
 // ==========================================
 // マウスとタッチで共通のゲーム内座標判定を使用する。
 let lastTouchTime = -Infinity;
 
-function mousePressed(event) {
-  // キャンバス外のHTML入力欄・ボタンのクリックはp5.js側で処理しない。
-  // falseを返すとブラウザ標準のフォーカスや入力を妨げる場合があるため、
-  // ここではキャンバス以外の操作に一切干渉しない。
-  const canvasElement = document.querySelector("canvas");
-  if (event && event.target && event.target !== canvasElement) return;
-
-  // タッチ直後に発生する合成マウスイベントによる二重操作を防ぐ。
-  if (millis() - lastTouchTime < 500) return;
+function mousePressed() {
+  // touchStartedで処理したタップに続く合成マウスイベントを無視する。
+  if (millis() - lastTouchTime < 500) return false;
   handleGamePointer(mouseX, mouseY);
-  // falseを返さず、ブラウザ標準の入力・フォーカス動作を維持する。
+  return false;
 }
 
 function handleGamePointer(pointerX, pointerY) {
@@ -531,16 +572,42 @@ function handleGamePointer(pointerX, pointerY) {
 
   if (gameState === "PASS_TURN") {
     let areaY = 560;
-    let btnW = 240, btnH = 40;
-    let btnX = width / 2 - btnW / 2, btnY = areaY + 95;
-    if ((!onlineMode || currentPlayer === onlineMyPlayer) &&
-        pointerX > btnX && pointerX < btnX + btnW && pointerY > btnY && pointerY < btnY + btnH) {
-      if (onlineMode && onlineMyPlayer === 2) {
-        sendOnline({ type: "action", action: "reveal" });
-      } else {
+
+    // オンラインでは自分の手札を常時表示するため、手札をタップしても
+    // 手番開始操作として扱う。手番開始後、もう一度カードをタップして選択する。
+    if (onlineMode && currentPlayer === onlineMyPlayer) {
+      const cardW = 92, cardH = 108, gap = 24;
+      const startX = width / 2 - (cardW * 3 + gap * 2) / 2;
+      const cardY = areaY + 50;
+      const tappedOwnCard = Array.from({ length: 3 }, (_, i) => {
+        const cx = startX + i * (cardW + gap);
+        return pointerX > cx && pointerX < cx + cardW &&
+               pointerY > cardY && pointerY < cardY + cardH;
+      }).some(Boolean);
+
+      let btnW = 240, btnH = 24;
+      let btnX = width / 2 - btnW / 2, btnY = areaY + 24;
+      const tappedStartButton = pointerX > btnX && pointerX < btnX + btnW &&
+                                pointerY > btnY && pointerY < btnY + btnH;
+
+      if (tappedOwnCard || tappedStartButton) {
+        if (onlineMyPlayer === 2) {
+          sendOnline({ type: "action", action: "reveal" });
+          statusMessage = "手番を開始しています…";
+        } else {
+          gameState = "PLAY";
+          selectedCardIdx = null;
+          statusMessage = `プレイヤー${currentPlayer}の番です。手札から1枚選んでください。`;
+          broadcastGameState();
+        }
+      }
+    } else if (!onlineMode) {
+      let btnW = 240, btnH = 40;
+      let btnX = width / 2 - btnW / 2, btnY = areaY + 95;
+      if (pointerX > btnX && pointerX < btnX + btnW &&
+          pointerY > btnY && pointerY < btnY + btnH) {
         gameState = "PLAY";
         statusMessage = `プレイヤー${currentPlayer}の番です。手札から1枚選んでください。`;
-        if (onlineMode) broadcastGameState();
       }
     }
     return;
@@ -562,7 +629,8 @@ function handleGamePointer(pointerX, pointerY) {
     let startX = width / 2 - (cardW * 3 + gap * 2) / 2;
     for (let i = 0; i < 3; i++) {
       let cx = startX + i * (cardW + gap);
-      let cy = areaY + 30 - (selectedCardIdx === i ? 10 : 0);
+      let cardTop = onlineMode ? areaY + 50 : areaY + 30;
+      let cy = cardTop - (selectedCardIdx === i ? (onlineMode ? 6 : 10) : 0);
       if (pointerX > cx && pointerX < cx + cardW && pointerY > cy && pointerY < cy + cardH) {
         selectedCardIdx = selectedCardIdx === i ? null : i;
         return;
@@ -685,9 +753,8 @@ function evaluateCombos(board, placedIdx) {
   let capturedNodes = new Set([placedIdx]);
   let matchedEdges = new Set();
 
-  const adj = Array.from({ length: board.nodes.length }, () => []);
-  const edgeMap = new Map();
-
+  let adj = Array.from({ length: board.nodes.length }, () => []);
+  let edgeMap = new Map();
   board.edges.forEach(([u, v], eIdx) => {
     adj[u].push(v);
     adj[v].push(u);
@@ -699,82 +766,52 @@ function evaluateCombos(board, placedIdx) {
 
   // ① 同じ月相ペア (+1点) & ② 満月ペア (+2点)
   adj[placedIdx].forEach(nb => {
-    const nbPhase = cells[nb].phase;
+    let nbPhase = cells[nb].phase;
     if (nbPhase === -1) return;
 
     if (nbPhase === placedPhase) {
       points += 1;
       labels.push("同じ月相ペア +1");
       capturedNodes.add(nb);
-      const edgeIdx = getEdgeIdx(placedIdx, nb);
-      if (edgeIdx !== undefined) matchedEdges.add(edgeIdx);
+      matchedEdges.add(getEdgeIdx(placedIdx, nb));
     } else if ((placedPhase + 4) % 8 === nbPhase) {
       points += 2;
       labels.push("満月ペア +2");
       capturedNodes.add(nb);
-      const edgeIdx = getEdgeIdx(placedIdx, nb);
-      if (edgeIdx !== undefined) matchedEdges.add(edgeIdx);
+      matchedEdges.add(getEdgeIdx(placedIdx, nb));
     }
   });
 
-  // ③ 満ち欠けサイクル
-  // 配置ノードを必ず含む一本の経路を、両端から伸ばして探索する。
-  // 以前の「全ノードを開始点にした探索」は同じ経路を何度も調べ、
-  // 盤面によって探索量が急増してp5.jsの無限ループ検出を招くことがあった。
-  // この探索は最大ノード数分しか深くならず、処理回数にも上限を設ける。
-  let bestCycle = [placedIdx];
-  let searchSteps = 0;
-  const MAX_SEARCH_STEPS = 20000;
-  const path = [placedIdx];
-  const visited = new Set([placedIdx]);
-
-  function searchCycle(leftIdx, rightIdx) {
-    if (searchSteps >= MAX_SEARCH_STEPS) return;
-    searchSteps++;
-
-    if (path.length > bestCycle.length) {
-      bestCycle = path.slice();
+  // ③ 満ち欠けサイクル（3枚以上連続する最長パス探索: 1枚につき+1点）
+  let bestCycle = [];
+  function dfs(curr, dir, visited, path) {
+    if (path.length >= 3 && path.includes(placedIdx)) {
+      if (path.length > bestCycle.length) bestCycle = [...path];
     }
-
-    // 左端は月相を1つ戻す方向へ伸ばす。
-    const leftPhase = (cells[leftIdx].phase + 7) % 8;
-    for (const nxt of adj[leftIdx]) {
-      if (searchSteps >= MAX_SEARCH_STEPS) break;
-      if (visited.has(nxt) || cells[nxt].phase !== leftPhase) continue;
-
-      visited.add(nxt);
-      path.unshift(nxt);
-      searchCycle(nxt, rightIdx);
-      path.shift();
-      visited.delete(nxt);
-    }
-
-    // 右端は月相を1つ進める方向へ伸ばす。
-    const rightPhase = (cells[rightIdx].phase + 1) % 8;
-    for (const nxt of adj[rightIdx]) {
-      if (searchSteps >= MAX_SEARCH_STEPS) break;
-      if (visited.has(nxt) || cells[nxt].phase !== rightPhase) continue;
-
-      visited.add(nxt);
-      path.push(nxt);
-      searchCycle(leftIdx, nxt);
-      path.pop();
-      visited.delete(nxt);
+    let nextPhase = (cells[curr].phase + dir + 8) % 8;
+    for (let nxt of adj[curr]) {
+      if (!visited.has(nxt) && cells[nxt].phase === nextPhase) {
+        visited.add(nxt);
+        path.push(nxt);
+        dfs(nxt, dir, visited, path);
+        path.pop();
+        visited.delete(nxt);
+      }
     }
   }
 
-  searchCycle(placedIdx, placedIdx);
+  for (let start = 0; start < cells.length; start++) {
+    if (cells[start].phase !== -1) {
+      dfs(start, 1, new Set([start]), [start]);
+    }
+  }
 
   if (bestCycle.length >= 3) {
     points += bestCycle.length;
     labels.push(`満ち欠けサイクル(${bestCycle.length}枚) +${bestCycle.length}`);
-
     for (let i = 0; i < bestCycle.length; i++) {
       capturedNodes.add(bestCycle[i]);
-      if (i > 0) {
-        const edgeIdx = getEdgeIdx(bestCycle[i - 1], bestCycle[i]);
-        if (edgeIdx !== undefined) matchedEdges.add(edgeIdx);
-      }
+      if (i > 0) matchedEdges.add(getEdgeIdx(bestCycle[i - 1], bestCycle[i]));
     }
   }
 
@@ -985,8 +1022,12 @@ function handleOnlineMessage(msg) {
     if (!st || !Array.isArray(st.cells) || !st.scores || !st.hands) return;
     selectedBoardIdx = st.selectedBoardIdx;
     cells = st.cells;
-    // P2端末にはP2自身の手札だけを送る（サーバー側でマスク）
-    hands = { 1: [], 2: st.ownHand || [] };
+    // P2端末にはP2自身の手札だけを保持する。
+    // サーバーの送信形式が ownHand / hands[2] のどちらでも受信できるようにする。
+    const receivedOwnHand = Array.isArray(st.ownHand)
+      ? st.ownHand
+      : (Array.isArray(st.hands[2]) ? st.hands[2] : []);
+    hands = { 1: [], 2: receivedOwnHand };
     scores = st.scores;
     currentPlayer = st.currentPlayer;
     gameState = st.gameState;

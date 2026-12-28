@@ -106,7 +106,7 @@ let selectedCardIdx = null;
 
 // オンライン対戦
 // Render等にserver.jsを公開した後、ここを https://あなたのサーバーURL に変更してください。
-const ONLINE_SERVER_URL = "wss://YOUR-SERVER.onrender.com";
+const ONLINE_SERVER_URL = "wss://lunar-phases-online.onrender.com";
 let onlineSocket = null;
 let onlineMode = false;
 let onlineMyPlayer = 0;

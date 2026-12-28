@@ -39,7 +39,7 @@ wss.on("connection", (ws) => {
     if (msg.type === "create") {
       if (ws.roomId) removeClient(ws);
       const roomId = makeCode();
-      rooms.set(roomId, {host: ws, guest: null});
+      rooms.set(roomId, {host: ws, guest: null, latestState: null});
       ws.roomId = roomId;
       ws.role = 1;
       send(ws, {type:"created", roomId});
@@ -58,6 +58,11 @@ wss.on("connection", (ws) => {
       ws.role = 2;
       send(ws, {type:"joined", roomId});
       send(room.host, {type:"peerJoined"});
+
+      // ホストが先に試合状態を送っていた場合、参加直後のゲストにも再送する。
+      if (room.latestState) {
+        send(ws, {type:"state", state: room.latestState});
+      }
       return;
     }
 
@@ -80,8 +85,13 @@ wss.on("connection", (ws) => {
         highlightNodes: st.highlightNodes,
         highlightEdges: st.highlightEdges,
         animTimer: st.animTimer,
-        ownHand: Array.isArray(st.hands && st.hands[2]) ? st.hands[2] : []
+        ownHand: Array.isArray(st.hands && st.hands[2]) ? st.hands[2] : [],
+        // 旧クライアントの受信チェックとの互換性を保ちつつ、P1の手札は送らない。
+        hands: {
+          2: Array.isArray(st.hands && st.hands[2]) ? st.hands[2] : []
+        }
       };
+      room.latestState = safeState;
       send(room.guest, {type:"state", state:safeState});
       return;
     }

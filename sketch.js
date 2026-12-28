@@ -127,6 +127,19 @@ const BOARD_AREA = { x: 80, y: 95, size: 440 };
 function setup() {
   // 画面幅に合わせてキャンバスを縮小表示。内部座標は600×740のまま維持する。
   const canvas = createCanvas(600, 740);
+
+  // iPhone/iPad向けにPointer EventsとTouch Eventsの両方を登録する。
+  // iOS Safariでは環境や表示方法によってpointerdownが届かない場合があるため、
+  // touchstartも常に併用する。handleCanvasTouchPoint内で同一タップの重複を防ぐ。
+  canvas.elt.addEventListener("pointerdown", handleCanvasPointerDown, {
+    passive: false,
+    capture: true
+  });
+  canvas.elt.addEventListener("touchstart", handleCanvasTouchStart, {
+    passive: false,
+    capture: true
+  });
+
   canvas.elt.style.display = "block";
   canvas.elt.style.width = "min(100vw, 600px)";
   canvas.elt.style.height = "auto";
@@ -571,37 +584,41 @@ function handleGamePointer(pointerX, pointerY) {
   }
 }
 
-// スマートフォンの画面座標を、p5.jsキャンバス内部の600×740座標へ変換する。
-function touchStarted(event) {
-  const activeTouch = event && event.touches && event.touches.length
-    ? event.touches[0]
-    : (event && event.changedTouches && event.changedTouches.length
-      ? event.changedTouches[0]
-      : null);
+// キャンバス上のタッチ位置をp5.js内部の600×740座標へ変換して処理する。
+function handleCanvasTouchPoint(clientX, clientY, event) {
+  if (event && event.cancelable) event.preventDefault();
 
-  if (!activeTouch) return false;
+  // 同じタップを複数回処理しない（iOSのイベント重複対策）。
+  if (millis() - lastTouchTime < 120) return;
 
   const canvasElement = document.querySelector("canvas");
-  if (!canvasElement) return false;
+  if (!canvasElement) return;
 
   const rect = canvasElement.getBoundingClientRect();
-  if (!rect.width || !rect.height) return false;
+  if (!rect.width || !rect.height) return;
 
-  const pointerX = (activeTouch.clientX - rect.left) * (width / rect.width);
-  const pointerY = (activeTouch.clientY - rect.top) * (height / rect.height);
+  const pointerX = (clientX - rect.left) * (width / rect.width);
+  const pointerY = (clientY - rect.top) * (height / rect.height);
 
-  // キャンバス外のタッチはゲーム操作にしない。
-  if (pointerX < 0 || pointerX > width || pointerY < 0 || pointerY > height) {
-    return false;
-  }
+  if (pointerX < 0 || pointerX > width || pointerY < 0 || pointerY > height) return;
 
   lastTouchTime = millis();
   handleGamePointer(pointerX, pointerY);
-
-  // ページスクロールやブラウザのジェスチャーを抑止する。
-  return false;
 }
 
+function handleCanvasPointerDown(event) {
+  // マウス操作は従来どおりmousePressed()に任せる。
+  if (event.pointerType !== "touch" && event.pointerType !== "pen") return;
+  handleCanvasTouchPoint(event.clientX, event.clientY, event);
+}
+
+function handleCanvasTouchStart(event) {
+  const touch = event.changedTouches && event.changedTouches.length
+    ? event.changedTouches[0]
+    : (event.touches && event.touches.length ? event.touches[0] : null);
+  if (!touch) return;
+  handleCanvasTouchPoint(touch.clientX, touch.clientY, event);
+}
 
 // ==========================================
 // 4. ゲーム進行＆役判定ロジック

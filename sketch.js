@@ -125,29 +125,51 @@ const ANIM_DURATION = 95; // 約1.6秒（60fps換算）のゆったり演出
 const BOARD_AREA = { x: 80, y: 95, size: 440 };
 
 function setup() {
-  createCanvas(600, 740);
+  // 画面幅に合わせてキャンバスを縮小表示。内部座標は600×740のまま維持する。
+  const canvas = createCanvas(600, 740);
+  canvas.elt.style.display = "block";
+  canvas.elt.style.width = "min(100vw, 600px)";
+  canvas.elt.style.height = "auto";
+  canvas.elt.style.maxWidth = "100%";
+  canvas.elt.style.touchAction = "none";
+  canvas.elt.style.userSelect = "none";
+  canvas.elt.style.webkitUserSelect = "none";
+  document.documentElement.style.margin = "0";
+  document.documentElement.style.padding = "0";
+  document.body.style.margin = "0";
+  document.body.style.padding = "0";
+  document.body.style.width = "100%";
+  document.body.style.overflowX = "hidden";
+  document.body.style.background = "#0f172a";
+  document.body.style.display = "flex";
+  document.body.style.flexDirection = "column";
+  document.body.style.alignItems = "center";
+  document.body.style.minHeight = "100vh";
   textAlign(CENTER, CENTER);
 
   // オンライン対戦用の接続パネル
-  const panel = createDiv().style("margin", "10px auto").style("text-align", "center");
-  panel.style("width", "600px");
+  const panel = createDiv().style("margin", "8px auto").style("text-align", "center");
+  panel.style("width", "min(100vw, 600px)");
+  panel.style("max-width", "100%");
+  panel.style("box-sizing", "border-box");
+  panel.style("padding", "0 6px 10px");
   const createBtn = createButton("オンライン部屋を作成");
   createBtn.parent(panel);
   createBtn.mousePressed(createOnlineRoom);
-  createBtn.style("margin", "4px").style("padding", "9px 14px");
+  createBtn.style("margin", "4px").style("padding", "12px 14px").style("min-height", "44px").style("font-size", "14px");
   const joinInput = createInput("");
   joinInput.parent(panel);
   joinInput.attribute("placeholder", "ルームコード");
   joinInput.attribute("maxlength", "6");
-  joinInput.style("width", "110px").style("padding", "8px");
+  joinInput.style("width", "min(110px, 28vw)").style("padding", "10px 6px").style("min-height", "20px").style("font-size", "16px").style("box-sizing", "border-box");
   const joinBtn = createButton("コードで参加");
   joinBtn.parent(panel);
   joinBtn.mousePressed(() => joinOnlineRoom(joinInput.value()));
-  joinBtn.style("margin", "4px").style("padding", "9px 14px");
+  joinBtn.style("margin", "4px").style("padding", "12px 14px").style("min-height", "44px").style("font-size", "14px");
   const leaveBtn = createButton("オンライン退出");
   leaveBtn.parent(panel);
   leaveBtn.mousePressed(leaveOnlineRoom);
-  leaveBtn.style("margin", "4px").style("padding", "9px 14px");
+  leaveBtn.style("margin", "4px").style("padding", "12px 14px").style("min-height", "44px").style("font-size", "14px");
 }
 
 function draw() {
@@ -538,6 +560,14 @@ function mousePressed() {
     }
   }
 }
+
+
+// タッチ端末でのスクロール・拡大ジェスチャーによる誤操作を防ぎ、
+// p5.js標準のmousePressed経由でタップをクリックとして処理する。
+function touchStarted() {
+  return false;
+}
+
 
 // ==========================================
 // 4. ゲーム進行＆役判定ロジック

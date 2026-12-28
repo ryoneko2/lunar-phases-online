@@ -477,12 +477,22 @@ function drawHandArea() {
 // ==========================================
 // 3. マウスクリック処理
 // ==========================================
+// マウスとタッチで共通のゲーム内座標判定を使用する。
+let lastTouchTime = -Infinity;
+
 function mousePressed() {
+  // touchStartedで処理したタップに続く合成マウスイベントを無視する。
+  if (millis() - lastTouchTime < 500) return false;
+  handleGamePointer(mouseX, mouseY);
+  return false;
+}
+
+function handleGamePointer(pointerX, pointerY) {
   if (gameState === "SELECT_BOARD") {
     // ランダム選択ボタン
     const randomBtn = { x: 180, y: 570, w: 240, h: 44 };
-    if (mouseX > randomBtn.x && mouseX < randomBtn.x + randomBtn.w &&
-        mouseY > randomBtn.y && mouseY < randomBtn.y + randomBtn.h) {
+    if (pointerX > randomBtn.x && pointerX < randomBtn.x + randomBtn.w &&
+        pointerY > randomBtn.y && pointerY < randomBtn.y + randomBtn.h) {
       const randomBoardIdx = floor(random(BOARDS.length));
       startNewGame(randomBoardIdx);
       return;
@@ -492,7 +502,7 @@ function mousePressed() {
     for (let i = 0; i < BOARDS.length; i++) {
       let col = i % 2, row = floor(i / 2);
       let bx = 28 + col * 274, by = 112 + row * 91, bw = 258, bh = 76;
-      if (mouseX > bx && mouseX < bx + bw && mouseY > by && mouseY < by + bh) {
+      if (pointerX > bx && pointerX < bx + bw && pointerY > by && pointerY < by + bh) {
         startNewGame(i);
         return;
       }
@@ -505,7 +515,7 @@ function mousePressed() {
     let btnW = 240, btnH = 40;
     let btnX = width / 2 - btnW / 2, btnY = areaY + 95;
     if ((!onlineMode || currentPlayer === onlineMyPlayer) &&
-        mouseX > btnX && mouseX < btnX + btnW && mouseY > btnY && mouseY < btnY + btnH) {
+        pointerX > btnX && pointerX < btnX + btnW && pointerY > btnY && pointerY < btnY + btnH) {
       if (onlineMode && onlineMyPlayer === 2) {
         sendOnline({ type: "action", action: "reveal" });
       } else {
@@ -519,7 +529,7 @@ function mousePressed() {
 
   if (gameState === "GAME_OVER") {
     let areaY = 560;
-    if (mouseX > width / 2 - 110 && mouseX < width / 2 + 110 && mouseY > areaY + 100 && mouseY < areaY + 136) {
+    if (pointerX > width / 2 - 110 && pointerX < width / 2 + 110 && pointerY > areaY + 100 && pointerY < areaY + 136) {
       gameState = "SELECT_BOARD";
     }
     return;
@@ -534,7 +544,7 @@ function mousePressed() {
     for (let i = 0; i < 3; i++) {
       let cx = startX + i * (cardW + gap);
       let cy = areaY + 30 - (selectedCardIdx === i ? 10 : 0);
-      if (mouseX > cx && mouseX < cx + cardW && mouseY > cy && mouseY < cy + cardH) {
+      if (pointerX > cx && pointerX < cx + cardW && pointerY > cy && pointerY < cy + cardH) {
         selectedCardIdx = selectedCardIdx === i ? null : i;
         return;
       }
@@ -544,7 +554,7 @@ function mousePressed() {
     const board = BOARDS[selectedBoardIdx];
     for (let i = 0; i < board.nodes.length; i++) {
       let pos = getNodeScreenPos(board.nodes[i]);
-      if (dist(mouseX, mouseY, pos.x, pos.y) < 26 && cells[i].phase === -1) {
+      if (dist(pointerX, pointerY, pos.x, pos.y) < 26 && cells[i].phase === -1) {
         if (selectedCardIdx === null) {
           statusMessage = "先に下の手札からカードを1枚選んでください！";
           return;
@@ -561,10 +571,34 @@ function mousePressed() {
   }
 }
 
+// スマートフォンの画面座標を、p5.jsキャンバス内部の600×740座標へ変換する。
+function touchStarted(event) {
+  const activeTouch = event && event.touches && event.touches.length
+    ? event.touches[0]
+    : (event && event.changedTouches && event.changedTouches.length
+      ? event.changedTouches[0]
+      : null);
 
-// タッチ端末でのスクロール・拡大ジェスチャーによる誤操作を防ぎ、
-// p5.js標準のmousePressed経由でタップをクリックとして処理する。
-function touchStarted() {
+  if (!activeTouch) return false;
+
+  const canvasElement = document.querySelector("canvas");
+  if (!canvasElement) return false;
+
+  const rect = canvasElement.getBoundingClientRect();
+  if (!rect.width || !rect.height) return false;
+
+  const pointerX = (activeTouch.clientX - rect.left) * (width / rect.width);
+  const pointerY = (activeTouch.clientY - rect.top) * (height / rect.height);
+
+  // キャンバス外のタッチはゲーム操作にしない。
+  if (pointerX < 0 || pointerX > width || pointerY < 0 || pointerY > height) {
+    return false;
+  }
+
+  lastTouchTime = millis();
+  handleGamePointer(pointerX, pointerY);
+
+  // ページスクロールやブラウザのジェスチャーを抑止する。
   return false;
 }
 
